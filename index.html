@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>藤本ゲーム</title>
+  <style>
+    :root{
+      --bg:#070a12;
+      --ink:#eef3ff;
+      --muted:#a8b3d6;
+      --accent:#7aa2ff;
+      --good:#44d07b;
+      --bad:#ff4f73;
+      --stroke: rgba(255,255,255,0.14);
+      --panel: rgba(255,255,255,0.06);
+      --panel2: rgba(255,255,255,0.03);
+      --btnTop: rgba(255,255,255,0.08);
+      --btnBot: rgba(255,255,255,0.03);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
+    }
+
+    body{
+      margin:0;
+      min-height:100svh;
+      background:
+        radial-gradient(900px 520px at 50% -8%, #152357 0%, rgba(21,35,87,0) 55%),
+        radial-gradient(900px 520px at 50% 108%, #2a1638 0%, rgba(42,22,56,0) 60%),
+        var(--bg);
+      color:var(--ink);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .app{
+      width:min(980px, 96vw);
+      padding:18px 14px 26px;
+      position:relative;
+    }
+
+    /* 上中央：現在〇問正解 */
+    .scoreTop{
+      display:flex;
+      justify-content:center;
+      margin:6px 0 14px;
+      user-select:none;
+    }
+    .scorePill{
+      background: linear-gradient(180deg, var(--panel), var(--panel2));
+      border:1px solid var(--stroke);
+      border-radius:999px;
+      padding:10px 16px;
+      box-shadow: 0 18px 55px rgba(0,0,0,0.35);
+      backdrop-filter: blur(8px);
+      font-weight:1000;
+      letter-spacing:0.2px;
+      font-size:16px;
+      text-align:center;
+    }
+
+    /* メイン枠 */
+    .board{
+      position:relative;
+      background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.025));
+      border:1px solid var(--stroke);
+      border-radius:24px;
+      padding:18px 18px 18px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.45);
+      overflow:visible;
+      min-height: 520px;
+    }
+    .board:before{
+      content:"";
+      position:absolute;
+      inset:-2px;
+      border-radius:24px;
+      background: radial-gradient(700px 220px at 50% 0%, rgba(122,162,255,0.18), transparent 60%);
+      pointer-events:none;
+    }
+
+    /* 左上：司会の人形＋吹き出し */
+    .host{
+      position:absolute;
+      top:14px;
+      left:14px;
+      display:flex;
+      gap:12px;
+      align-items:flex-start;
+      z-index:3;
+      user-select:none;
+    }
+
+    /* CSSだけでそれっぽい「人形」 */
+    .doll{
+      width:58px;
+      height:58px;
+      border-radius:999px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04));
+      border:1px solid rgba(255,255,255,0.18);
+      box-shadow: 0 16px 48px rgba(0,0,0,0.40);
+      position:relative;
+      display:grid;
+      place-items:center;
+    }
+    .doll:before{
+      content:"";
+      width:42px; height:42px;
+      border-radius:999px;
+      background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.18), rgba(255,255,255,0.06));
+      border:1px solid rgba(255,255,255,0.16);
+      position:absolute;
+    }
+    .doll .eyes{
+      position:absolute;
+      top:24px;
+      width:30px;
+      display:flex;
+      justify-content:space-between;
+      z-index:1;
+    }
+    .doll .eyes i{
+      width:6px; height:6px;
+      border-radius:999px;
+      background: rgba(238,243,255,0.9);
+      box-shadow: 0 0 12px rgba(238,243,255,0.25);
+    }
+    .doll .mouth{
+      position:absolute;
+      top:34px;
+      width:14px; height:6px;
+      border-bottom:2px solid rgba(238,243,255,0.75);
+      border-radius: 0 0 14px 14px;
+      z-index:1;
+      opacity:0.9;
+    }
+
+    /* ====== ここが今回のメイン変更：白枠吹き出し + 文字デカく ====== */
+    .bubble{
+      position:relative;
+      max-width:min(720px, 74vw);
+      padding:14px 16px;
+      border-radius:18px;
+      background: rgba(255,255,255,0.96);          /* 白い吹き出し */
+      border:3px solid rgba(255,255,255,0.98);     /* 白枠（視認性） */
+      color:#101424;
+      box-shadow: 0 22px 70px rgba(0,0,0,0.48);
+      cursor:pointer;
+    }
+    /* ふちをより“白枠”に見せるため内側の影 */
+    .bubble{
+      box-shadow:
+        0 22px 70px rgba(0,0,0,0.48),
+        inset 0 0 0 2px rgba(0,0,0,0.08);
+    }
+
+    /* しっぽ（白枠） */
+    .bubble:before{
+      content:"";
+      position:absolute;
+      left:-14px;
+      top:20px;
+      width:0;height:0;
+      border-top:11px solid transparent;
+      border-bottom:11px solid transparent;
+      border-right:14px solid rgba(255,255,255,0.98); /* 枠 */
+      filter: drop-shadow(0 10px 18px rgba(0,0,0,0.20));
+    }
+    .bubble:after{
+      content:"";
+      position:absolute;
+      left:-11px;
+      top:20px;
+      width:0;height:0;
+      border-top:9px solid transparent;
+      border-bottom:9px solid transparent;
+      border-right:12px solid rgba(255,255,255,0.96); /* 中身 */
+    }
+
+    .bubbleTop{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom:4px;
+    }
+    .bubbleLabel{
+      font-size:12px;
+      color: rgba(16,20,36,0.65);
+      font-weight:900;
+      letter-spacing:0.2px;
+    }
+    .bubbleHint{
+      font-size:12px;
+      color: rgba(16,20,36,0.55);
+      font-weight:800;
+    }
+
+    /* 文字をppt11くらいの“主役サイズ”へ */
+    .bubbleText{
+      font-size: min(44px, 7.6vw);  /* ←大きく */
+      font-weight:1000;
+      letter-spacing:0.2px;
+      color:#101424;
+      line-height:1.05;
+      min-height:1.1em;
+      white-space:nowrap;
+    }
+
+    .bubble:hover{
+      transform: translateY(-1px);
+      filter: brightness(1.02);
+    }
+    .bubble:active{ transform: translateY(0px) scale(0.995); }
+    /* =========================================================== */
+
+    .midSpace{ height: 250px; }
+
+    .ruleTiny{
+      text-align:center;
+      color:var(--muted);
+      font-size:12px;
+      margin: 0 0 10px;
+      user-select:none;
+    }
+
+    /* 選択肢（大きく） */
+    .choices{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:18px;
+      align-items:stretch;
+      margin-top:8px;
+      position:relative;
+      z-index:2;
+    }
+    .choice{
+      cursor:pointer;
+      border:none;
+      border-radius:22px;
+      padding:22px 16px;
+      background: linear-gradient(180deg, var(--btnTop), var(--btnBot));
+      border:1px solid rgba(255,255,255,0.18);
+      color:var(--ink);
+      font-size:min(30px, 7vw);
+      font-weight:1000;
+      letter-spacing:0.4px;
+      min-height:110px;
+      transition: transform .06s ease, background .12s ease, border-color .12s ease;
+      user-select:none;
+    }
+    .choice:hover{
+      background: rgba(255,255,255,0.10);
+      border-color: rgba(255,255,255,0.26);
+    }
+    .choice:active{ transform: scale(0.99); }
+
+    .footer{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      margin-top:14px;
+      position:relative;
+      z-index:2;
+      flex-wrap:wrap;
+    }
+    .tiny{ font-size:12px; color:var(--muted); user-select:none; }
+    .btnRow{ display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+    .btn{
+      cursor:pointer;
+      background: transparent;
+      border:1px solid rgba(255,255,255,0.14);
+      color:var(--ink);
+      padding:10px 12px;
+      border-radius:14px;
+      font-weight:1000;
+      font-size:13px;
+      transition: background .12s ease, transform .06s ease;
+      user-select:none;
+    }
+    .btn:hover{ background: rgba(255,255,255,0.06); }
+    .btn:active{ transform: scale(0.99); }
+
+    /* 〇× */
+    .fx{
+      pointer-events:none;
+      position:fixed;
+      inset:0;
+      display:grid;
+      place-items:center;
+      opacity:0;
+      transform: scale(0.92);
+      transition: opacity .14s ease, transform .14s ease;
+      z-index:999;
+    }
+    .fx.show{ opacity:1; transform: scale(1); }
+    .fxInner{
+      display:grid;
+      place-items:center;
+      width: min(78vmin, 560px);
+      height:min(78vmin, 560px);
+      border-radius:999px;
+      background: rgba(0,0,0,0.28);
+      border:2px solid rgba(255,255,255,0.12);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 40px 130px rgba(0,0,0,0.55);
+    }
+    .fxChar{
+      font-size: min(54vmin, 340px);
+      font-weight:1000;
+      line-height:1;
+    }
+    .fx.good .fxChar{ color:var(--good); text-shadow: 0 0 40px rgba(68,208,123,0.22); }
+    .fx.bad  .fxChar{ color:var(--bad);  text-shadow: 0 0 40px rgba(255,79,115,0.22); }
+
+    .disabled{
+      opacity:0.55;
+      pointer-events:none;
+      filter:saturate(0.8);
+    }
+
+    @media (max-width:760px){
+      .board{ min-height: 560px; }
+      .midSpace{ height: 200px; }
+      .choices{ grid-template-columns: 1fr; }
+      .choice{ min-height:100px; }
+      .btnRow{ width:100%; }
+      .btn{ flex:1; }
+      .tiny{ width:100%; }
+      .bubbleText{ white-space:normal; line-height:1.08; }
+      .bubble{ max-width: 78vw; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="scoreTop" aria-live="polite">
+      <div class="scorePill" id="scorePill">現在 0 問正解</div>
+    </div>
+
+    <div class="board">
+      <div class="host">
+        <div class="doll" aria-hidden="true">
+          <div class="eyes"><i></i><i></i></div>
+          <div class="mouth"></div>
+        </div>
+
+        <div class="bubble" id="bubble" role="button" tabindex="0" aria-label="司会の吹き出し（スタート/次の問題）">
+          <div class="bubbleTop">
+            <div class="bubbleLabel">司会</div>
+            <div class="bubbleHint" id="bubbleHint">タップで開始</div>
+          </div>
+          <div class="bubbleText" id="bubbleText">スタートを押してね</div>
+        </div>
+      </div>
+
+      <div class="midSpace"></div>
+
+      <div class="ruleTiny">藤本しんいちろう →「つまんねえよ」／藤本よしかず →「ばかやろう」</div>
+
+      <div class="choices" id="choiceArea">
+        <button class="choice" id="btnA">つまんねえよ</button>
+        <button class="choice" id="btnB">ばかやろう</button>
+      </div>
+
+      <div class="footer">
+        <div class="tiny" id="hint">※最初の操作で効果音が有効になります（ブラウザ仕様）</div>
+        <div class="btnRow">
+          <button class="btn" id="resetBtn">リセット</button>
+          <button class="btn" id="soundBtn" aria-pressed="true">効果音：ON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fx" id="fx" aria-hidden="true">
+    <div class="fxInner">
+      <div class="fxChar" id="fxChar">〇</div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const mapping = new Map([
+    ["藤本しんいちろう", "つまんねえよ"],
+    ["藤本よしかず", "ばかやろう"],
+  ]);
+  const names = Array.from(mapping.keys());
+
+  const bubble = document.getElementById("bubble");
+  const bubbleText = document.getElementById("bubbleText");
+  const bubbleHint = document.getElementById("bubbleHint");
+
+  const btnA = document.getElementById("btnA");
+  const btnB = document.getElementById("btnB");
+  const resetBtn = document.getElementById("resetBtn");
+  const soundBtn = document.getElementById("soundBtn");
+
+  const scorePill = document.getElementById("scorePill");
+
+  const fx = document.getElementById("fx");
+  const fxChar = document.getElementById("fxChar");
+  const choiceArea = document.getElementById("choiceArea");
+
+  let currentName = null;
+  let correct = 0;
+  let started = false;
+
+  let audioCtx = null;
+  let soundOn = true;
+
+  function ensureAudio(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(()=>{});
+  }
+
+  function beep({freq=440, dur=0.12, type="sine", gain=0.08, when=0}){
+    if (!soundOn) return;
+    ensureAudio();
+    const t0 = audioCtx.currentTime + when;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+  }
+
+  function playPingpong(){
+    beep({freq: 880,  dur:0.10, type:"sine",   gain:0.095, when:0.00});
+    beep({freq: 1175, dur:0.10, type:"sine",   gain:0.085, when:0.12});
+  }
+
+  function playBubuu(){
+    beep({freq: 180, dur:0.30, type:"square", gain:0.060, when:0.00});
+    beep({freq: 160, dur:0.30, type:"square", gain:0.050, when:0.05});
+  }
+
+  function updateScore(){
+    scorePill.textContent = `現在 ${correct} 問正解`;
+  }
+
+  function setChoicesEnabled(enabled){
+    if (enabled) choiceArea.classList.remove("disabled");
+    else choiceArea.classList.add("disabled");
+  }
+
+  function hideFx(){
+    fx.classList.remove("show", "good", "bad");
+  }
+
+  function showFx(isCorrect){
+    fxChar.textContent = isCorrect ? "〇" : "×";
+    fx.classList.toggle("good", isCorrect);
+    fx.classList.toggle("bad", !isCorrect);
+    fx.classList.add("show");
+    window.clearTimeout(showFx._t);
+    showFx._t = window.setTimeout(hideFx, 650);
+  }
+
+  function nextQuestion(){
+    currentName = names[Math.floor(Math.random() * names.length)];
+    bubbleText.textContent = currentName;         // 吹き出しで出題
+    bubbleHint.textContent = "（タップで次の出題）";
+    hideFx();
+    setChoicesEnabled(true);
+  }
+
+  function startOrNext(){
+    ensureAudio();
+    if (!started){
+      started = true;
+      nextQuestion();
+    } else {
+      nextQuestion();
+    }
+  }
+
+  function judge(answerText){
+    if (!started || !currentName) return;
+    setChoicesEnabled(false);
+
+    const ok = (answerText === mapping.get(currentName));
+    if (ok) { correct += 1; playPingpong(); }
+    else    { playBubuu(); }
+
+    updateScore();
+    showFx(ok);
+
+    window.clearTimeout(judge._t);
+    judge._t = window.setTimeout(nextQuestion, 820);
+  }
+
+  document.addEventListener("pointerdown", () => ensureAudio(), { once:true });
+
+  bubble.addEventListener("click", startOrNext);
+  bubble.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startOrNext(); }
+  });
+
+  btnA.addEventListener("click", () => judge("つまんねえよ"));
+  btnB.addEventListener("click", () => judge("ばかやろう"));
+
+  resetBtn.addEventListener("click", () => {
+    correct = 0;
+    started = false;
+    currentName = null;
+    bubbleText.textContent = "スタートを押してね";
+    bubbleHint.textContent = "タップで開始";
+    hideFx();
+    updateScore();
+    setChoicesEnabled(true);
+  });
+
+  soundBtn.addEventListener("click", () => {
+    soundOn = !soundOn;
+    soundBtn.textContent = `効果音：${soundOn ? "ON" : "OFF"}`;
+    soundBtn.setAttribute("aria-pressed", String(soundOn));
+    if (soundOn) ensureAudio();
+  });
+
+  updateScore();
+  setChoicesEnabled(true);
+})();
+</script>
+</body>
+</html>
+
+
+
